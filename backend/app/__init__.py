@@ -1,0 +1,1 @@
+"""NovaChat backend package."""
