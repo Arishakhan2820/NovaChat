@@ -16,5 +16,21 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client", "vitest/globals", "node"]
   },
+  "files": [
+    "src/App.test.tsx",
+    "src/main.tsx",
+    "src/vite-env.d.ts",
+    "src/components/chat/MessageBubble.test.tsx",
+    "src/components/sidebar/UploadButton.test.tsx",
+    "src/hooks/useChatSession.test.tsx",
+    "src/hooks/useDocuments.test.tsx",
+    "src/pages/LoginPage.test.tsx",
+    "src/pages/RegisterPage.tsx",
+    "src/services/guest.test.ts",
+    "src/services/http.test.ts",
+    "src/test/setup.ts",
+    "src/utils/utils.test.ts",
+    "vite.config.ts"
+  ],
   "include": ["src", "vite.config.ts"]
 }

@@ -20,6 +20,30 @@ sentence-transformers and Chroma run with the backend.
 
 Open **http://localhost:5173**. API docs stay at http://127.0.0.1:8001/docs.
 
+## Vercel multi-service deployment
+
+The root `vercel.json` defines two services: `backend` (FastAPI, rooted at `backend/`) and `frontend`
+(Vite, rooted at `frontend/`). Public requests under `/api/` are routed to the backend without stripping
+the prefix; the backend's `API_PREFIX` is `/api`. All other paths go to the frontend. The frontend's API
+base defaults to the same-origin `/api`, so do not configure it to a localhost URL in Vercel.
+
+The frontend is static/browser code and calls the public `/api/` route; it cannot use a runtime service
+binding. The backend calls Groq (if configured) as an external API, not as another Vercel service. There
+are therefore no service-to-service bindings in this configuration.
+
+**This routing configuration is not by itself production-ready for user data.** The current backend
+stores SQLite and Chroma data under `backend/data/` and writes temporary uploads to local disk. Vercel
+Functions do not provide durable local storage across invocations. Before using this deployment with
+real users or documents, the backend needs durable external database, vector-store, and file-storage
+configurations supported by the application. Do not rely on the function filesystem for persisted data.
+
+Configure backend secrets and settings in the Vercel project environment, not in this file. At minimum,
+production requires `JWT_SECRET_KEY`; Groq also requires `LLM_PROVIDER=groq` and `LLM_API_KEY` if selected.
+The Vercel frontend should leave `VITE_API_BASE_URL` unset or set it to `/api`.
+
+Use the current Vercel CLI's `vercel dev` command to run the services together locally. Deployment
+configuration and routing have not been verified with a Vercel deployment.
+
 ## Setup (backend)
 
 Requirements: **Python 3.11+** (3.12 tested).
