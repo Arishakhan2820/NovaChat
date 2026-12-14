@@ -7,14 +7,17 @@ dependency overrides, except for the explicit embedding parity test.
 """
 
 import logging
+import os
 import threading
 from functools import lru_cache
+from pathlib import Path
 from typing import Protocol
 
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 _SUPPORTED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+_VERCEL_ONNX_CACHE_PATH = Path("/tmp/novachat/chroma/onnx_models/all-MiniLM-L6-v2")
 
 
 class Embedder(Protocol):
@@ -42,6 +45,9 @@ class ChromaONNXEmbedder:
             with self._lock:
                 if self._model is None:
                     from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
+
+                    if os.environ.get("VERCEL") == "1":
+                        ONNXMiniLM_L6_V2.DOWNLOAD_PATH = _VERCEL_ONNX_CACHE_PATH
 
                     logger.info("Loading CPU ONNX embedding model %s", self._model_name)
                     self._model = ONNXMiniLM_L6_V2(preferred_providers=["CPUExecutionProvider"])
