@@ -14,8 +14,7 @@ email-validator>=2.1,<3.0
 python-multipart>=0.0.9        # required by FastAPI for file uploads
 pypdf>=5.0,<8.0                # PDF text extraction
 cryptography>=42.0             # lets pypdf open AES-encrypted PDFs that have no user password
-chromadb>=1.0,<2.0             # vector store
-sentence-transformers>=3.0,<6.0  # all-MiniLM-L6-v2 embeddings (pulls in PyTorch: large download)
+chromadb>=1.0,<2.0             # vector store and CPU ONNX all-MiniLM-L6-v2 embeddings
 
 # Phase 4: RAG answer generation
 httpx>=0.27,<1.0               # HTTP client for the local LLM server (Ollama / llama.cpp)

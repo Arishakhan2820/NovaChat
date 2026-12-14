@@ -2,7 +2,7 @@
 
 Upload PDFs, ask questions, get answers grounded **only** in your documents, with source references
 (document, page, chunk, snippet). Use local Ollama/llama.cpp or configure Groq for hosted generation;
-sentence-transformers and Chroma run with the backend.
+Chroma and its CPU ONNX all-MiniLM-L6-v2 embedder run with the backend.
 
 **Stack:** FastAPI · SQLite (SQLAlchemy) · Chroma · all-MiniLM-L6-v2 · Ollama/Groq · React + Vite · JWT · Docker · pytest · GitHub Actions
 
@@ -97,7 +97,7 @@ All settings are environment variables (see `backend/.env.example`). `.env` is g
 | `MAX_PDF_PAGES` | `200` | Pages per PDF (protects CPU/RAM) |
 | `MAX_DOCUMENTS_PER_USER` | `50` | Storage quota per account |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `800` / `100` | Characters per chunk / shared between neighbours |
-| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | 384-dim embeddings, runs on CPU |
+| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | 384-dim normalized CPU ONNX embeddings |
 | `EMBEDDING_PRELOAD` | `true` | Load the model in a background thread at startup |
 | `LLM_PROVIDER` | `ollama` | `ollama`, `openai_compatible` (e.g. llama.cpp), `groq`, or `none` (no model, shows matching passages) |
 | `LLM_API_KEY` | *(empty)* | Backend-only secret required for `LLM_PROVIDER=groq`; never set this in the frontend |
