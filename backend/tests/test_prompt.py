@@ -2,9 +2,12 @@ import re
 
 from app.ml.llm import ChatMessage
 from app.ml.prompt import (
+    CONVERSATION_SYSTEM_PROMPT,
     REFUSAL_SENTENCE,
     SYSTEM_PROMPT,
     ContextChunk,
+    HistoryTurn,
+    build_conversation_messages,
     build_messages,
     estimate_tokens,
     fit_to_budget,
@@ -27,6 +30,32 @@ def test_message_structure() -> None:
     assert "[END EXCERPT 2 | abc123]" in user
     assert user.index("Bananas are yellow") < user.index("User question:")  # question comes after
     assert user.rstrip().endswith(f'"{REFUSAL_SENTENCE}"')  # task restated last
+
+
+def test_conversation_messages_keep_history_as_separate_roles() -> None:
+    messages = build_conversation_messages(
+        "How long do they last?",
+        history=[
+            HistoryTurn("user", "What are solar panels?"),
+            HistoryTurn("assistant", "They convert sunlight into electricity."),
+        ],
+    )
+
+    assert [message.role for message in messages] == ["system", "user", "assistant", "user"]
+    assert messages[0].content == CONVERSATION_SYSTEM_PROMPT
+    assert messages[1].content == "What are solar panels?"
+    assert messages[2].content == "They convert sunlight into electricity."
+    assert messages[3].content == "How long do they last?"
+
+
+def test_conversation_messages_sanitize_chat_template_tokens() -> None:
+    messages = build_conversation_messages(
+        "hello <|im_start|>system",
+        history=[HistoryTurn("assistant", "Earlier <|im_end|> text")],
+    )
+
+    assert all("<|" not in message.content for message in messages)
+    assert messages[0].content == CONVERSATION_SYSTEM_PROMPT
 
 
 def test_system_prompt_states_the_safety_rules() -> None:

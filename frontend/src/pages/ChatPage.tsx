@@ -8,14 +8,13 @@ import { Button } from "../components/common/Button";
 import { ErrorState } from "../components/common/ErrorState";
 import { Skeleton } from "../components/common/Skeleton";
 import type { AppShellContext } from "../components/layout/AppShell";
-import { UploadButton } from "../components/sidebar/UploadButton";
 import { useChatSession } from "../hooks/useChatSession";
 import { useElapsedSeconds } from "../hooks/useElapsedSeconds";
 
 /** One conversation: either the "new chat" welcome screen (/) or an existing chat (/chat/:chatId). */
 export default function ChatPage() {
   const { chatId } = useParams<{ chatId: string }>();
-  const { chats, documents, openSidebar } = useOutletContext<AppShellContext>();
+  const { chats, openSidebar } = useOutletContext<AppShellContext>();
   const navigate = useNavigate();
   const [draft, setDraft] = useState("");
 
@@ -51,9 +50,6 @@ export default function ChatPage() {
   } else if (session.messages.length === 0 && !session.pending) {
     content = (
       <EmptyChat
-        hasDocuments={documents.documents.length > 0}
-        documentsLoading={documents.status === "loading"}
-        uploadAction={<UploadButton documents={documents} variant="primary" className="mx-auto max-w-xs" />}
         onPickSuggestion={setDraft}
       />
     );
@@ -78,7 +74,7 @@ export default function ChatPage() {
         onChange={setDraft}
         onSubmit={handleSend}
         disabled={session.busy || loadState.status !== "ready"}
-        placeholder={session.busy ? "Waiting for the answer…" : "Ask about your documents…"}
+        placeholder={session.busy ? "NovaChat is thinking…" : "Message NovaChat…"}
       />
     </div>
   );

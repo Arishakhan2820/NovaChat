@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.exceptions import LLMTimeoutError, LLMUnavailableError
 from app.main import app
-from app.ml.embeddings import get_embedder
+from app.dependencies import get_chat_embedder
 from app.ml.llm import get_llm_client
 from app.ml.prompt import REFUSAL_SENTENCE, SYSTEM_PROMPT
 from app.models import Chat, Document, Message
@@ -233,7 +233,7 @@ def test_embedding_failure_is_a_clean_503(client: TestClient, alice: dict, fake_
             raise RuntimeError("model crashed")
 
     upload_pdf(client, alice, BANANA_PDF)
-    app.dependency_overrides[get_embedder] = lambda: Broken()
+    app.dependency_overrides[get_chat_embedder] = lambda: Broken()
     response = ask(client, alice, new_chat(client, alice), Q_BANANA)
     assert response.status_code == 503 and "model crashed" not in response.text
     assert fake_llm.calls == []

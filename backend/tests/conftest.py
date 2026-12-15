@@ -22,6 +22,7 @@ os.environ["JWT_SECRET_KEY"] = "test-secret-key-that-is-at-least-32-characters-l
 os.environ["BCRYPT_ROUNDS"] = "4"  # fast hashing in tests only
 os.environ["UPLOAD_DIR"] = str(_TMP_DIR / "uploads")
 os.environ["CHROMA_DIR"] = str(_TMP_DIR / "chroma-default")
+os.environ["DOCUMENTS_ENABLED"] = "true"
 os.environ["EMBEDDING_PRELOAD"] = "false"  # never load the real model in tests
 os.environ["RAG_MAX_DISTANCE"] = "0.8"  # the fake bag-of-words embedder scores lower than MiniLM
 
@@ -35,6 +36,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from app import models  # noqa: E402,F401
 from app.database import Base, SessionLocal, engine  # noqa: E402
+from app.dependencies import get_chat_embedder, get_chat_vector_store  # noqa: E402
 from app.main import app  # noqa: E402
 from app.ml.embeddings import get_embedder  # noqa: E402
 from app.ml.llm import ChatMessage, get_llm_client  # noqa: E402
@@ -96,7 +98,7 @@ class FakeLLM:
     """Records every prompt it receives; returns a canned answer or raises a canned error."""
 
     def __init__(self) -> None:
-        self.reply = "According to the document, bananas are yellow [1]."
+        self.reply = "I can help with that."
         self.error: Exception | None = None
         self.calls: list[list[ChatMessage]] = []
 
@@ -129,6 +131,8 @@ def client(
 ) -> Generator[TestClient, None, None]:
     app.dependency_overrides[get_embedder] = lambda: fake_embedder
     app.dependency_overrides[get_vector_store] = lambda: vector_store
+    app.dependency_overrides[get_chat_embedder] = lambda: fake_embedder
+    app.dependency_overrides[get_chat_vector_store] = lambda: vector_store
     app.dependency_overrides[get_llm_client] = lambda: fake_llm
     try:
         with TestClient(app) as test_client:

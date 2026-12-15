@@ -9,13 +9,18 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.exceptions import ChatFullError, ChatNotFoundError, ChatQuotaExceededError
+from app.exceptions import (
+    ChatFullError,
+    ChatNotFoundError,
+    ChatQuotaExceededError,
+    LLMResponseError,
+    LLMUnavailableError,
+)
 from app.ml.embeddings import Embedder
 from app.ml.llm import LLMClient
-from app.ml.prompt import HistoryTurn
+from app.ml.prompt import HistoryTurn, build_conversation_messages
 from app.ml.retriever import VectorStore
 from app.models import Chat, Message, MessageRole, User
-from app.services import rag_service
 from app.utils.time import utcnow
 
 logger = logging.getLogger(__name__)
@@ -163,8 +168,8 @@ def ask_in_chat(
     user: User,
     chat_id: str,
     question: str,
-    embedder: Embedder,
-    vector_store: VectorStore,
+    embedder: Embedder | None,
+    vector_store: VectorStore | None,
     llm: LLMClient | None,
 ) -> tuple[Chat, Message, Message, bool]:
     """Answer a question and store both messages.
@@ -181,15 +186,31 @@ def ask_in_chat(
     history = _recent_history(db, chat.id, settings.rag_history_turns)
     asked_at = utcnow()
 
-    result = rag_service.answer_question(
-        db,
-        user=user,
-        question=question,
-        embedder=embedder,
-        vector_store=vector_store,
-        llm=llm,
-        history=history,
-    )
+    if settings.documents_enabled:
+        if embedder is None or vector_store is None:
+            raise RuntimeError("Document features are enabled but retrieval dependencies are unavailable")
+        from app.services import rag_service
+
+        result = rag_service.answer_question(
+            db,
+            user=user,
+            question=question,
+            embedder=embedder,
+            vector_store=vector_store,
+            llm=llm,
+            history=history,
+        )
+        answer = result.answer
+        sources = [asdict(source) for source in result.sources]
+        found_in_documents = result.found
+    else:
+        if llm is None:
+            raise LLMUnavailableError("No language model is configured. Configure an LLM provider and try again.")
+        answer = llm.chat(build_conversation_messages(question, history=history)).strip()
+        if not answer:
+            raise LLMResponseError("The language model returned an empty answer")
+        sources = []
+        found_in_documents = False
 
     answered_at = max(utcnow(), asked_at + timedelta(microseconds=1))  # keeps ordering strict
     user_message = Message(
@@ -198,8 +219,8 @@ def ask_in_chat(
     assistant_message = Message(
         chat_id=chat.id,
         role=MessageRole.ASSISTANT.value,
-        content=result.answer,
-        sources=[asdict(source) for source in result.sources],
+        content=answer,
+        sources=sources,
         created_at=answered_at,
     )
     db.add_all([user_message, assistant_message])
@@ -207,4 +228,4 @@ def ask_in_chat(
         chat.title = make_chat_title(question)
     chat.updated_at = answered_at
     db.commit()
-    return chat, user_message, assistant_message, result.found
+    return chat, user_message, assistant_message, found_in_documents

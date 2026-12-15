@@ -59,6 +59,12 @@ def _clear_refresh_cookie(response: Response) -> None:
     )
 
 
+def _guest_vector_store() -> VectorStore | None:
+    if not settings.documents_enabled:
+        return None
+    return get_vector_store()
+
+
 def _token_response(response: Response, pair: auth_service.TokenPair) -> TokenResponse:
     _set_refresh_cookie(response, pair.refresh_token)
     response.headers["Cache-Control"] = "no-store"  # never cache tokens
@@ -131,20 +137,21 @@ def create_guest_session(db: Session = Depends(get_db)) -> GuestSessionResponse:
 def delete_guest_session(
     response: Response,
     db: Session = Depends(get_db),
-    vector_store: VectorStore = Depends(get_vector_store),
+    vector_store: VectorStore | None = Depends(_guest_vector_store),
     guest_session_id: str | None = Header(default=None, alias=settings.guest_session_header),
 ) -> None:
     del response
     if guest_session_id:
         _count, document_refs = auth_service.delete_guest_session(db, guest_session_id)
-        for user_id, document_id in document_refs:
-            try:
-                vector_store.delete_document(user_id=user_id, document_id=document_id)
-            except Exception:
-                logger.exception(
-                    "Could not clean guest document vectors: document_id=%s",
-                    document_id,
-                )
+        if vector_store is not None:
+            for user_id, document_id in document_refs:
+                try:
+                    vector_store.delete_document(user_id=user_id, document_id=document_id)
+                except Exception:
+                    logger.exception(
+                        "Could not clean guest document vectors: document_id=%s",
+                        document_id,
+                    )
 
 
 @router.post(
