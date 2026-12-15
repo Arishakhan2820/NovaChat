@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Source } from "../../services/types";
 import { MessageBubble } from "./MessageBubble";
@@ -31,6 +31,16 @@ describe("MessageBubble: safety", () => {
     expect(container.querySelector("strong")).toHaveTextContent("bold");
     expect(container.querySelector("script, iframe, img:not([alt='NovaChat AI Assistant'])")).toBeNull();
     expect(container.innerHTML).not.toContain("onerror");
+  });
+
+  it("renders GFM tables as semantic tables", () => {
+    render(
+      <MessageBubble message={assistant("| Feature | Value |\n| --- | --- |\n| Chat | Ready |")} />,
+    );
+
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Feature" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "Chat" })).toBeInTheDocument();
   });
 
   it("does not render markdown images (no tracking pixels from model output)", () => {
