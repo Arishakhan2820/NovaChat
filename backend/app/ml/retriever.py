@@ -127,5 +127,13 @@ class VectorStore:
 @lru_cache
 def get_vector_store() -> VectorStore:
     """Process-wide singleton (also used as a FastAPI dependency)."""
-    settings = get_settings()
-    return VectorStore(settings.chroma_dir, settings.chroma_collection)
+    try:
+        settings = get_settings()
+        return VectorStore(settings.chroma_dir, settings.chroma_collection)
+    except Exception as exc:
+        logger.exception(
+            "Vector store initialization failed: "
+            "stage=chroma_vector_store_initialization exception_type=%s",
+            type(exc).__name__,
+        )
+        raise
