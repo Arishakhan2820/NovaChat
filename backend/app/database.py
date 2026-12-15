@@ -3,9 +3,10 @@
 import logging
 from collections.abc import Generator
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import Engine, create_engine, event
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -17,17 +18,31 @@ class Base(DeclarativeBase):
     """Base class for all ORM models."""
 
 
+def normalize_database_url(database_url: str) -> URL:
+    """Select Psycopg 3 for driver-less PostgreSQL URLs."""
+    url = make_url(database_url)
+    if url.drivername in {"postgres", "postgresql"}:
+        return url.set(drivername="postgresql+psycopg")
+    return url
+
+
 def create_db_engine(database_url: str) -> Engine:
     """Build an engine. SQLite gets the settings it needs to behave well."""
-    url = make_url(database_url)
+    url = normalize_database_url(database_url)
     is_sqlite = url.get_backend_name() == "sqlite"
 
     if is_sqlite and url.database and url.database != ":memory:":
         # Make sure the folder for the .db file exists.
         Path(url.database).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
 
-    connect_args = {"check_same_thread": False} if is_sqlite else {}
-    engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+    connect_args: dict[str, Any] = {}
+    if is_sqlite:
+        connect_args["check_same_thread"] = False
+    elif url.drivername == "postgresql+psycopg":
+        # Transaction poolers can route a client connection to different server sessions.
+        connect_args["prepare_threshold"] = None
+
+    engine = create_engine(url, connect_args=connect_args, pool_pre_ping=True)
 
     if is_sqlite:
 

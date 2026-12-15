@@ -23,7 +23,7 @@ Browser (React/Vite)
 FastAPI -- routers (auth, documents, chats, health)
    |         '- services (auth, document, chat, rag)
    |               |- SQLite  (users, documents, chunks, chats, messages)
-   |               |- ml/embeddings -> sentence-transformers MiniLM (loaded once)
+   |               |- ml/embeddings -> Chroma ONNX MiniLM (loaded once on CPU)
    |               |- ml/retriever  -> Chroma (filter: user_id)
    |               '- ml/llm        -> Ollama HTTP API (local)
 ```

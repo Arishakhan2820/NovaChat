@@ -1,4 +1,5 @@
 import json
+import logging
 
 import httpx
 import pytest
@@ -106,6 +107,29 @@ def test_openai_compatible_success_and_payload() -> None:
     assert seen["authorization"] is None
     assert seen["body"]["max_tokens"] == 64 and seen["body"]["temperature"] == 0.1
     assert seen["body"]["stream"] is False and seen["body"]["model"] == "m1"
+
+
+def test_openai_compatible_logs_when_response_hits_output_limit(caplog: pytest.LogCaptureFixture) -> None:
+    client = openai(
+        lambda r: httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "message": {"content": "Partial answer"},
+                    }
+                ]
+            },
+        )
+    )
+
+    with caplog.at_level(logging.WARNING, logger="app.ml.llm"):
+        assert client.chat(MESSAGES) == "Partial answer"
+
+    assert "configured output token limit" in caplog.text
+    assert "max_tokens=64" in caplog.text
+    assert "Partial answer" not in caplog.text
 
 
 def test_openai_compatible_sends_bearer_api_key() -> None:

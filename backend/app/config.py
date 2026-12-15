@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     max_pdf_pages: int = Field(default=200, ge=1)
     max_extracted_chars: int = Field(default=2_000_000, ge=1_000)
     max_documents_per_user: int = Field(default=50, ge=1)
+    documents_enabled: bool = False
     upload_dir: Path = DEFAULT_UPLOAD_DIR  # only holds short-lived temp files
     chroma_dir: Path = DEFAULT_CHROMA_DIR
     chroma_collection: str = "novachat_chunks"

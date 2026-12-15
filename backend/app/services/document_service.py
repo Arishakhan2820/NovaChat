@@ -47,7 +47,14 @@ STALE_TEMP_SECONDS = 3600
 
 def _new_temp_path(settings: Settings) -> Path:
     """UUID-based name: the client's filename never touches the filesystem."""
-    settings.temp_upload_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        settings.temp_upload_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        logger.exception(
+            "Document upload failed: stage=upload_temp_directory_creation exception_type=%s",
+            type(exc).__name__,
+        )
+        raise
     return settings.temp_upload_dir / f"{new_id()}.pdf.part"
 
 
@@ -55,16 +62,23 @@ def _copy_with_limit(stream: BinaryIO, destination: Path, max_bytes: int) -> int
     """Copy the upload to disk while enforcing the size limit and the %PDF- signature."""
     total = 0
     first_block = True
-    with open(destination, "xb") as out:  # "x": fail instead of overwriting an existing file
-        while block := stream.read(_READ_BLOCK):
-            if first_block:
-                if not has_pdf_signature(block):
-                    raise UnsupportedFileTypeError("The file content is not a PDF")
-                first_block = False
-            total += len(block)
-            if total > max_bytes:
-                raise FileTooLargeError(f"File is too large (maximum is {max_bytes // (1024 * 1024)} MB)")
-            out.write(block)
+    try:
+        with open(destination, "xb") as out:  # "x": fail instead of overwriting an existing file
+            while block := stream.read(_READ_BLOCK):
+                if first_block:
+                    if not has_pdf_signature(block):
+                        raise UnsupportedFileTypeError("The file content is not a PDF")
+                    first_block = False
+                total += len(block)
+                if total > max_bytes:
+                    raise FileTooLargeError(f"File is too large (maximum is {max_bytes // (1024 * 1024)} MB)")
+                out.write(block)
+    except OSError as exc:
+        logger.exception(
+            "Document upload failed: stage=upload_temp_file_write exception_type=%s",
+            type(exc).__name__,
+        )
+        raise
     if total == 0:
         raise InvalidPdfError("The uploaded file is empty")
     return total
@@ -151,7 +165,14 @@ def ingest_pdf(
         status=DocumentStatus.PROCESSING.value,
     )
     db.add(document)
-    db.commit()
+    try:
+        db.commit()
+    except Exception as exc:
+        logger.exception(
+            "Document upload failed: stage=initial_document_commit exception_type=%s",
+            type(exc).__name__,
+        )
+        raise
     document_id, user_id = document.id, user.id  # plain strings: safe to use after a rollback
 
     try:

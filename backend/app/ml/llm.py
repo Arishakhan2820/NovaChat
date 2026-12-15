@@ -166,7 +166,13 @@ class OpenAICompatibleClient(_HTTPLLMClient):
         choices = self._json(response).get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
             raise LLMResponseError()
-        message = choices[0].get("message")
+        choice = choices[0]
+        if choice.get("finish_reason") == "length":
+            logger.warning(
+                "LLM response reached the configured output token limit (max_tokens=%d)",
+                self.max_tokens,
+            )
+        message = choice.get("message")
         if not isinstance(message, dict):
             raise LLMResponseError()
         return self._require_text(message.get("content"))

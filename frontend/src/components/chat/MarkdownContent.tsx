@@ -1,4 +1,5 @@
 import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 /**
  * Model output is UNTRUSTED. react-markdown builds React elements (never raw HTML), and on top of that:
@@ -19,7 +20,7 @@ const components: Components = {
 export function MarkdownContent({ text }: { text: string }) {
   return (
     <div className="prose-nova">
-      <ReactMarkdown skipHtml components={components}>
+      <ReactMarkdown skipHtml components={components} remarkPlugins={[remarkGfm]}>
         {text}
       </ReactMarkdown>
     </div>

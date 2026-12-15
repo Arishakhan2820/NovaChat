@@ -30,7 +30,7 @@ export function MessageList({ messages, pending, elapsedSeconds, onRetry, onDism
 
       {pending && (
         <>
-          <MessageBubble message={{ role: "user", content: pending.text, sources: [] }} />
+          <MessageBubble message={{ role: "user", content: pending.text }} />
           {pending.status === "sending" ? (
             <TypingIndicator seconds={elapsedSeconds} />
           ) : (

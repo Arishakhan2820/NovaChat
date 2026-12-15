@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.exceptions import InvalidTokenError
+from app.ml.embeddings import Embedder, get_embedder
+from app.ml.retriever import VectorStore, get_vector_store
 from app.models import User
 from app.utils.rate_limit import RateLimiter
 from app.utils.security import decode_token
@@ -90,6 +92,18 @@ def get_guest_session(
     from app.services import auth_service
 
     return auth_service.get_guest_user(db, guest_session_id)
+
+
+def get_chat_embedder() -> Embedder | None:
+    if not get_settings().documents_enabled:
+        return None
+    return get_embedder()
+
+
+def get_chat_vector_store() -> VectorStore | None:
+    if not get_settings().documents_enabled:
+        return None
+    return get_vector_store()
 
 
 GuestUser = Annotated[User, Depends(get_guest_session)]

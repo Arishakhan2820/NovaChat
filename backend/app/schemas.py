@@ -243,7 +243,7 @@ class AskResponse(BaseModel):
     chat_id: str
     chat_title: str = Field(description="Current title (set automatically after the first question)")
     found_in_documents: bool = Field(
-        description="False when the answer is the fixed 'cannot answer from your documents' message"
+        description="Whether document retrieval supplied sources; false in general chat mode"
     )
     user_message: MessageResponse
     assistant_message: MessageResponse

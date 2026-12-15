@@ -7,10 +7,15 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import Principal, enforce_chat_for_principal
-from app.ml.embeddings import Embedder, get_embedder
+from app.dependencies import (
+    Principal,
+    enforce_chat_for_principal,
+    get_chat_embedder,
+    get_chat_vector_store,
+)
+from app.ml.embeddings import Embedder
 from app.ml.llm import LLMClient, get_llm_client
-from app.ml.retriever import VectorStore, get_vector_store
+from app.ml.retriever import VectorStore
 from app.models import Chat
 from app.schemas import (
     AskRequest,
@@ -103,8 +108,8 @@ def ask_question(
     payload: AskRequest,
     principal: Principal,
     db: DbSession,
-    embedder: Annotated[Embedder, Depends(get_embedder)],
-    vector_store: Annotated[VectorStore, Depends(get_vector_store)],
+    embedder: Annotated[Embedder | None, Depends(get_chat_embedder)],
+    vector_store: Annotated[VectorStore | None, Depends(get_chat_vector_store)],
     llm: Annotated[LLMClient | None, Depends(get_llm_client)],
 ) -> AskResponse:
     """Ask a question about YOUR uploaded documents (earlier turns of this chat help with follow-ups).

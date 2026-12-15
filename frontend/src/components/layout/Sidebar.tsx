@@ -2,23 +2,19 @@ import { Plus, X } from "lucide-react";
 import { useEffect } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import type { UseChats } from "../../hooks/useChats";
-import type { UseDocuments } from "../../hooks/useDocuments";
 import { Logo } from "../brand/Logo";
 import { Signature } from "../brand/Signature";
 import { Button, IconButton } from "../common/Button";
 import { ChatList } from "../sidebar/ChatList";
-import { DocumentList } from "../sidebar/DocumentList";
-import { UploadButton } from "../sidebar/UploadButton";
 
 interface SidebarProps {
   chats: UseChats;
-  documents: UseDocuments;
   /** Phones only: whether the drawer is open. On wider screens the sidebar is always visible. */
   open: boolean;
   onClose: () => void;
 }
 
-export function Sidebar({ chats, documents, open, onClose }: SidebarProps) {
+export function Sidebar({ chats, open, onClose }: SidebarProps) {
   const navigate = useNavigate();
   const activeChatId = useMatch("/chat/:chatId")?.params.chatId;
 
@@ -39,7 +35,7 @@ export function Sidebar({ chats, documents, open, onClose }: SidebarProps) {
       {open && <div className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden" onClick={onClose} aria-hidden="true" />}
       <aside
         id="sidebar"
-        aria-label="Chats and documents"
+        aria-label="Chat history"
         className={`fixed inset-y-0 left-0 z-40 flex w-80 max-w-[86vw] flex-col border-r border-line bg-sidebar text-primary transition-[transform,visibility] duration-300 md:static md:w-72 md:max-w-none md:shrink-0 md:translate-x-0 ${
           open ? "translate-x-0" : "max-md:invisible max-md:-translate-x-full"
         }`}
@@ -64,16 +60,6 @@ export function Sidebar({ chats, documents, open, onClose }: SidebarProps) {
             <ChatList chats={chats} activeChatId={activeChatId} onNavigate={onClose} onActiveChatDeleted={() => navigate("/")} />
           </div>
         </nav>
-
-        <section aria-label="Your documents" className="flex max-h-[42%] shrink-0 flex-col border-t border-line pt-4">
-          <h2 className="px-5 pb-3 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted">Library</h2>
-          <div className="px-4 pb-3">
-            <UploadButton documents={documents} />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-            <DocumentList documents={documents} />
-          </div>
-        </section>
 
         <div className="border-t border-line px-5 py-4">
           <Signature tone="cream" className="text-left" />

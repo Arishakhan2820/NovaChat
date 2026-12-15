@@ -79,7 +79,7 @@ export function ChatList({ chats, activeChatId, onNavigate, onActiveChatDeleted 
       <ConfirmDialog
         open={toDelete !== null}
         title="Delete this chat?"
-        message={`"${toDelete?.title ?? ""}" and all its messages will be removed. Your PDFs stay untouched.`}
+        message={`"${toDelete?.title ?? ""}" and all its messages will be removed.`}
         confirmLabel="Delete chat"
         busy={deleting}
         error={deleteError}

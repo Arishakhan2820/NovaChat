@@ -1,17 +1,12 @@
-import { FileQuestion } from "lucide-react";
 import type { Message } from "../../services/types";
-import { isNotFoundAnswer } from "../../utils/answers";
 import { PandaAvatar } from "../brand/PandaAvatar";
 import { MarkdownContent } from "./MarkdownContent";
-import { SourcesPanel } from "./SourcesPanel";
 
 interface MessageBubbleProps {
-  message: Pick<Message, "role" | "content" | "sources">;
-  /** Open the sources by default (used for the newest answer only). */
-  sourcesOpen?: boolean;
+  message: Pick<Message, "role" | "content">;
 }
 
-export function MessageBubble({ message, sourcesOpen = false }: MessageBubbleProps) {
+export function MessageBubble({ message }: MessageBubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end animate-pop">
@@ -23,28 +18,13 @@ export function MessageBubble({ message, sourcesOpen = false }: MessageBubblePro
     );
   }
 
-  const notFound = isNotFoundAnswer(message.content);
   return (
     <div className="flex items-start gap-3 animate-pop">
       <PandaAvatar className="mt-1" />
       <div className="min-w-0 max-w-[88%]">
-        <div
-          className={`rounded-2xl px-4 py-3 ${
-            notFound ? "border border-accent/30 bg-surface" : "border border-transparent bg-transparent"
-          }`}
-        >
-          {notFound && (
-            <p className="mb-2 flex items-center gap-2 text-sm font-medium text-accent">
-              <FileQuestion aria-hidden="true" className="h-4 w-4" />
-              Not found in your documents
-            </p>
-          )}
+        <div className="rounded-2xl border border-transparent bg-transparent px-4 py-3">
           <MarkdownContent text={message.content} />
-          {notFound && (
-            <p className="mt-2 text-sm text-muted">Try rephrasing the question, or upload a PDF that covers this topic.</p>
-          )}
         </div>
-        <SourcesPanel sources={message.sources} defaultOpen={sourcesOpen} />
       </div>
     </div>
   );

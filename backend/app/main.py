@@ -14,15 +14,12 @@ from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.exceptions import AppError
 from app.middleware import UploadSizeLimitMiddleware
-from app.ml.embeddings import get_embedder
-from app.routers import auth, chats, documents, health
+from app.routers import auth, chats, health
 from app.services.auth_service import (
     purge_expired_guest_sessions,
     purge_expired_password_reset_tokens,
     purge_expired_refresh_tokens,
 )
-from app.services.document_service import cleanup_stale_temp_files
-from app.ml.retriever import get_vector_store
 from app.utils.logging import configure_logging
 
 logger = logging.getLogger(__name__)
@@ -46,7 +43,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     logger.info("Purged %d expired password reset tokens", removed_reset_tokens)
     with SessionLocal() as db:
         removed_guests, guest_document_refs = purge_expired_guest_sessions(db)
-    if removed_guests:
+    if settings.documents_enabled and removed_guests:
+        from app.ml.retriever import get_vector_store
+
         vector_store = get_vector_store()
         for user_id, document_id in guest_document_refs:
             try:
@@ -54,12 +53,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             except Exception:
                 logger.exception("Could not clean expired guest vectors: document_id=%s", document_id)
         logger.info("Purged %d expired guest sessions", removed_guests)
-    stale = cleanup_stale_temp_files()
-    if stale:
-        logger.info("Removed %d stale temp upload files", stale)
-    if settings.embedding_preload:
-        # Background thread: the server starts immediately; the first upload waits for the model if needed.
-        threading.Thread(target=_warm_up_embedder, name="embedding-warmup", daemon=True).start()
+    if settings.documents_enabled:
+        from app.services.document_service import cleanup_stale_temp_files
+
+        stale = cleanup_stale_temp_files()
+        if stale:
+            logger.info("Removed %d stale temp upload files", stale)
+        if settings.embedding_preload:
+            threading.Thread(target=_warm_up_embedder, name="embedding-warmup", daemon=True).start()
     logger.info("%s v%s started (env=%s)", settings.app_name, settings.app_version, settings.environment)
     yield
     logger.info("%s shutting down", settings.app_name)
@@ -67,6 +68,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def _warm_up_embedder() -> None:
     try:
+        from app.ml.embeddings import get_embedder
+
         get_embedder().warm_up()
     except Exception:
         logger.exception("Embedding model preload failed; it will be retried on first upload")
@@ -113,13 +116,17 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(auth.router, prefix=settings.api_prefix)
-    app.include_router(documents.router, prefix=settings.api_prefix)
+    if settings.documents_enabled:
+        from app.routers import documents
+
+        app.include_router(documents.router, prefix=settings.api_prefix)
     app.include_router(chats.router, prefix=settings.api_prefix)
-    app.add_middleware(
-        UploadSizeLimitMiddleware,
-        upload_path=f"{settings.api_prefix}/documents/upload",
-        max_file_bytes=settings.max_upload_bytes,
-    )
+    if settings.documents_enabled:
+        app.add_middleware(
+            UploadSizeLimitMiddleware,
+            upload_path=f"{settings.api_prefix}/documents/upload",
+            max_file_bytes=settings.max_upload_bytes,
+        )
     return app
 
 

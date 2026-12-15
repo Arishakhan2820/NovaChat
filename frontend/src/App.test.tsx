@@ -15,9 +15,6 @@ function createFakeBackend(failAnswer = false) {
     guestHeaders: [] as string[],
     apiCalls: [] as string[],
     chats: [] as Array<Record<string, unknown>>,
-    documents: [
-      { id: "d1", filename: "solar.pdf", file_size_bytes: 1000, page_count: 1, chunk_count: 1, status: "ready", error_message: null, created_at: "2026-01-01T00:00:00Z" },
-    ],
     askCalls: 0,
     releaseAnswer: null as null | (() => void),
   };
@@ -34,14 +31,13 @@ function createFakeBackend(failAnswer = false) {
       return reply({ guest_session_id: "guest-1", expires_in: 86400 }, 201);
     }
 
-    if (path.startsWith("/chats") || path.startsWith("/documents")) {
+    if (path.startsWith("/chats")) {
       const sessionId = new Headers(init?.headers).get("X-Guest-Session-Id") ?? "";
       state.guestHeaders.push(sessionId);
       if (sessionId !== "guest-1") return reply({ detail: "Invalid or expired token" }, 401);
     }
 
     if (path === "/chats" && method === "GET") return reply({ items: state.chats, total: state.chats.length, limit: 100, offset: 0 });
-    if (path === "/documents") return reply(state.documents);
     if (path === "/chats" && method === "POST") {
       const chat = { id: "c1", title: "New chat", created_at: now, updated_at: now };
       state.chats = [{ ...chat, message_count: 0, last_message_at: null }];
@@ -54,7 +50,7 @@ function createFakeBackend(failAnswer = false) {
       return reply({
         chat_id: "c1",
         chat_title: "How long do solar panels last?",
-        found_in_documents: true,
+        found_in_documents: false,
         user_message: { id: "m1", role: "user", content: "How long do solar panels last?", sources: [], created_at: now },
         assistant_message: {
           id: "m2", role: "assistant", content: "Most solar panels last **about 25 years** [1].", created_at: now,
@@ -93,13 +89,14 @@ describe("NovaChat guest mode", () => {
     vi.stubGlobal("fetch", backend.fetchImpl);
     renderApp("/");
 
-    expect(await screen.findByRole("heading", { name: "What would you like to know?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "What would you like to explore?" })).toBeInTheDocument();
     expect(screen.getByAltText("NovaChat AI Assistant")).toHaveAttribute("src", "/images/novachat-robot.png");
-    expect(await screen.findByText("solar.pdf")).toBeInTheDocument();
     await waitFor(() => expect(backend.state.guestCreationCalls).toBe(1));
     expect(backend.state.apiCalls[0]).toBe("POST /auth/guest");
     expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
     expect(screen.queryByText("alice@example.com")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Your documents" })).not.toBeInTheDocument();
+    expect(backend.state.apiCalls).not.toContain("GET /documents");
     expect(backend.state.guestHeaders.length).toBeGreaterThan(0);
     expect(backend.state.guestHeaders.every((header) => header === "guest-1")).toBe(true);
   });
@@ -110,18 +107,18 @@ describe("NovaChat guest mode", () => {
       vi.stubGlobal("fetch", createFakeBackend().fetchImpl);
       renderApp(path);
 
-      expect(await screen.findByRole("heading", { name: "What would you like to know?" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "What would you like to explore?" })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Welcome back" })).not.toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Create your account" })).not.toBeInTheDocument();
     },
   );
 
-  it("preserves chat creation, question answering, and source display", async () => {
+  it("preserves chat creation and question answering without document source UI", async () => {
     const backend = createFakeBackend();
     vi.stubGlobal("fetch", backend.fetchImpl);
     renderApp("/");
 
-    await userEvent.type(await screen.findByLabelText("Your question"), "How long do solar panels last?{Enter}");
+    await userEvent.type(await screen.findByLabelText("Message"), "How long do solar panels last?{Enter}");
 
     expect(await screen.findByText("Thinking… 0s")).toBeInTheDocument();
     const indicator = screen.getByRole("status", { name: "NovaChat is generating a response" });
@@ -137,11 +134,8 @@ describe("NovaChat guest mode", () => {
     const strong = await screen.findByText("about 25 years");
     expect(screen.queryByRole("status", { name: "NovaChat is generating a response" })).not.toBeInTheDocument();
     expect(strong.tagName).toBe("STRONG");
-    const sourcesButton = screen.getByRole("button", { name: /Sources \(1\)/ });
-    expect(sourcesButton).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(sourcesButton);
-    expect(sourcesButton).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Most solar panels last about 25 years.", { selector: "blockquote" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sources/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("solar.pdf")).not.toBeInTheDocument();
     expect(backend.state.askCalls).toBe(1);
 
     const nav = screen.getByRole("navigation", { name: "Your chats" });
@@ -153,7 +147,7 @@ describe("NovaChat guest mode", () => {
     vi.stubGlobal("fetch", createFakeBackend(true).fetchImpl);
     renderApp("/");
 
-    await userEvent.type(await screen.findByLabelText("Your question"), "How long do solar panels last?{Enter}");
+    await userEvent.type(await screen.findByLabelText("Message"), "How long do solar panels last?{Enter}");
 
     expect(await screen.findByText("No answer this time")).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "NovaChat is generating a response" })).not.toBeInTheDocument();
